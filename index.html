@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>魔方还原助手</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23171717'/%3E%3Crect x='3' y='3' width='4' height='4' fill='%23f4f4f0'/%3E%3Crect x='9' y='3' width='4' height='4' fill='%23c8102e'/%3E%3Crect x='3' y='9' width='4' height='4' fill='%2300a651'/%3E%3Crect x='9' y='9' width='4' height='4' fill='%23ffd60a'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div>
+          <h1>魔方还原助手</h1>
+          <p class="subtitle">填色 → 求解 → 跟着动画一步步还原</p>
+        </div>
+        <span id="solver-badge" class="badge" data-state="loading">求解器加载中…</span>
+      </header>
+
+      <main class="layout">
+        <section class="panel stage-panel">
+          <h2 class="sr-only">3D 魔方预览</h2>
+          <div id="stage" class="stage"></div>
+          <div class="stage-footer">
+            <span class="hint">拖动可以转动视角</span>
+            <button id="view-reset" type="button" class="ghost">重置视角</button>
+          </div>
+        </section>
+
+        <section class="panel input-panel">
+          <h2>
+            <span class="num">1</span>把魔方当前的样子填进去
+            <button
+              id="toggle-net"
+              type="button"
+              class="ghost toggle"
+              aria-expanded="true"
+              aria-controls="net-body"
+              aria-label="收起填色区"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M4 6.5 8 10.5l4-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span id="toggle-net-text">收起</span>
+            </button>
+          </h2>
+          <div id="net-body" class="net-body">
+            <div id="palette" class="palette" role="group" aria-label="选择颜色"></div>
+            <div class="net-scroll">
+              <div id="net" class="net"></div>
+            </div>
+          </div>
+          <p id="status" class="status" role="status" data-kind="info"></p>
+          <div class="actions">
+            <button id="btn-scramble" type="button" class="ghost">随机打乱</button>
+            <button id="btn-reset" type="button" class="ghost">重置为已还原</button>
+            <button id="btn-solve" type="button" class="primary">求解</button>
+          </div>
+        </section>
+
+        <section class="panel steps-panel">
+          <h2><span class="num">2</span>跟着步骤还原</h2>
+          <div class="current">
+            <div id="step-progress" class="progress">还没有步骤</div>
+            <div id="step-current" class="current-move">—</div>
+            <div id="step-desc" class="current-desc">点左边的「求解」生成还原步骤</div>
+          </div>
+          <div class="playback">
+            <button id="btn-restart" type="button" class="ghost" title="回到初始状态">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 3.5v9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <path d="M12 3.5 6.5 8l5.5 4.5z" fill="currentColor" />
+              </svg>
+              <span>重置</span>
+            </button>
+            <button id="btn-prev" type="button" class="ghost">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M10 3.5 5.5 8l4.5 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span>上一步</span>
+            </button>
+            <button id="btn-play" type="button" class="ghost"></button>
+            <button id="btn-next" type="button" class="ghost">
+              <span>下一步</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M6 3.5 10.5 8 6 12.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <label class="speed">
+              速度
+              <select id="speed">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="2">2x</option>
+                <option value="4">4x</option>
+              </select>
+            </label>
+          </div>
+          <ol id="step-list" class="step-list"></ol>
+          <p id="steps-empty" class="empty">求解后，这里会列出总步数和每一步怎么转；点任意一步可以直接跳过去。</p>
+        </section>
+
+        <section class="panel coach-panel" aria-labelledby="coach-title">
+          <h2 id="coach-title"><span class="num">3</span>让 AI 教练讲给你听</h2>
+          <p id="coach-note" class="hint"></p>
+          <div class="coach-actions">
+            <button id="coach-explain-all" type="button" class="primary">讲解整个还原过程</button>
+            <button id="coach-explain-step" type="button" class="ghost">只讲第 1 步</button>
+            <button id="coach-cancel" type="button" class="ghost" disabled>取消</button>
+            <button id="coach-new" type="button" class="ghost">新对话</button>
+            <button id="coach-open" type="button" class="ghost" disabled>在聊天里打开</button>
+          </div>
+          <div id="coach-log" class="coach-log" role="log" aria-live="polite" aria-label="AI 教练的对话记录"></div>
+          <div id="coach-approvals" class="coach-cards"></div>
+          <div id="coach-question" class="coach-cards"></div>
+          <form id="coach-form" class="coach-form">
+            <label class="sr-only" for="coach-input">继续追问</label>
+            <input
+              id="coach-input"
+              type="text"
+              autocomplete="off"
+              placeholder="没看懂？继续问，比如：这一步为什么要先转右层？"
+            />
+            <button id="coach-send" type="submit" class="primary">发送</button>
+          </form>
+          <div class="coach-suggestions" role="group" aria-label="常见追问">
+            <button type="button" class="chip" data-coach-question="这一步我转不动，怎么办？">这一步我转不动，怎么办？</button>
+            <button type="button" class="chip" data-coach-question="为什么要按这个顺序转？">为什么要按这个顺序转？</button>
+            <button type="button" class="chip" data-coach-question="怎么拿魔方比较不容易转错？">怎么拿魔方比较不容易转错？</button>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

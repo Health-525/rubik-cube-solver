@@ -1,0 +1,28 @@
+{
+  "name": "rubik-cube-solver",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "魔方还原助手 - 网页版 Demo（填色 -> 求解 -> 3D 动画演示）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "verify": "tsx scripts/verify.ts",
+    "test:file": "node scripts/file-test.mjs",
+    "build:miniapp": "npm run build && node scripts/copy-client.mjs",
+    "test:miniapp": "node scripts/miniapp-smoke.mjs"
+  },
+  "dependencies": {
+    "cubejs": "^1.3.2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
