@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "verify": "tsx scripts/verify.ts",
     "test:file": "node scripts/file-test.mjs",
+    "shots": "node scripts/readme-shots.mjs",
     "build:miniapp": "npm run build && node scripts/copy-client.mjs",
     "test:miniapp": "node scripts/miniapp-smoke.mjs"
   },
