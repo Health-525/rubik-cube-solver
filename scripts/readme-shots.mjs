@@ -139,9 +139,13 @@ try {
   if (steps < 5) throw new Error(`步数太少，拍不出效果：${steps}`);
   console.log(`求解完成：${steps} 步`);
 
+  // 刚开始：整块显示「先这样拿好魔方」和第 1 步的大白话
+  await sleep(400);
+  await shoot('screenshot-start.png');
+
   await clickBySelector('#step-list li:nth-child(5) .step-row');
   await waitFor(
-    `document.getElementById('step-progress').textContent.includes('已完成 5 步')`,
+    `document.getElementById('step-progress').textContent.includes('第 6 步')`,
     20000,
     '转到第 5 步',
   );
@@ -149,7 +153,7 @@ try {
   await shoot('screenshot-steps.png');
 
   await clickBySelector('#btn-play');
-  await waitFor(`document.getElementById('step-current').textContent === '完成'`, 120000, '播放到还原');
+  await waitFor(`document.getElementById('step-progress').textContent.includes('全部完成')`, 120000, '播放到还原');
   await sleep(300);
   await shoot('screenshot-solved.png');
 

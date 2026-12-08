@@ -419,7 +419,6 @@ button:disabled {
   border-radius: 8px;
   background: var(--mcode-surface-muted);
   border: 1px solid var(--mcode-border);
-  text-align: center;
 }
 
 .progress {
@@ -428,17 +427,117 @@ button:disabled {
   line-height: 16px;
 }
 
-.current-move {
-  margin: 4px 0;
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 600;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+.bar {
+  height: 4px;
+  margin: 8px 0 12px;
+  border-radius: 999px;
+  background: var(--mcode-border);
+  overflow: hidden;
 }
 
-.current-desc {
-  font-size: 14px;
-  color: var(--mcode-text);
+.bar-fill {
+  width: 0;
+  height: 100%;
+  background: var(--mcode-accent);
+  transition: width 200ms ease-out;
+}
+
+/* 这一步该怎么做：一句话，不带任何名词 */
+.plain {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.plain-note {
+  margin: 6px 0 0;
+  color: var(--mcode-text-muted);
+  font-size: 13px;
+}
+
+.plain-note:empty,
+.formula:empty {
+  display: none;
+}
+
+/* 字母公式只留给已经会的人看 */
+.formula {
+  margin: 8px 0 0;
+  color: var(--mcode-text-subtle);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.hold {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--mcode-accent);
+  background: var(--mcode-surface-muted);
+}
+
+.hold-title {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.hold-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.hold-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hold-list .dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--mcode-border-strong);
+}
+
+.hold-mini {
+  margin: 0 0 12px;
+  color: var(--mcode-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.glossary {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mcode-border);
+}
+
+.glossary summary {
+  cursor: pointer;
+  color: var(--mcode-text-muted);
+  font-size: 13px;
+}
+
+.glossary dl {
+  margin: 8px 0 0;
+}
+
+.glossary dt {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.glossary dd {
+  margin: 2px 0 0;
+  color: var(--mcode-text-muted);
+  font-size: 13px;
 }
 
 .playback {
@@ -447,6 +546,13 @@ button:disabled {
   align-items: center;
   gap: 8px;
   margin: 16px 0;
+}
+
+/* 「我转好了」是这一步里唯一必须点的按钮，做大一点 */
+.playback .next {
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
 }
 
 .speed {
@@ -506,31 +612,28 @@ button:disabled {
   text-align: right;
 }
 
-.step-move {
-  flex: none;
-  width: 34px;
-  font-weight: 600;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.step-desc {
+.step-plain {
   flex: 1;
   min-width: 0;
   font-size: 13px;
+}
+
+.step-move {
+  flex: none;
+  color: var(--mcode-text-subtle);
+  font-size: 12px;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .step-row.done {
   color: var(--mcode-text-subtle);
 }
 
-.step-row.current {
-  background: var(--mcode-accent);
+/* 接下来要做的那一步 */
+.step-row.next {
   border-color: var(--mcode-accent);
-  color: #ffffff;
-}
-
-.step-row.current .step-no {
-  color: #ffffff;
+  box-shadow: 0 0 0 1px var(--mcode-accent);
+  font-weight: 600;
 }
 
 .chip {

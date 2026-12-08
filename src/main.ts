@@ -3,13 +3,14 @@ import { CoachPanel } from './ai/coach';
 import { CubeModel } from './cube/CubeModel';
 import { CubeView } from './cube/CubeView';
 import {
+  FACE_COLOR,
   SOLVED,
-  describeMove,
   normalizeSolution,
   parseMove,
   randomScramble,
   validateFacelets,
 } from './cube/facelets';
+import { holdInstruction, plainMove } from './cube/plain';
 import { NetPainter } from './net';
 import { loadFacelets, saveFacelets } from './persist';
 import { SolverClient } from './solverClient';
@@ -33,6 +34,8 @@ const state = {
   /** 已经应用到模型上的步数 */
   applied: 0,
   playing: false,
+  /** 正在放"先看一遍"的演示动画 */
+  previewing: false,
   speed: 1,
 };
 
@@ -74,6 +77,7 @@ async function boot(): Promise<void> {
     model.setFacelets(facelets);
     view.rebuild();
     clearSolution();
+    renderHold();
     updateStatus();
     saveFacelets(facelets);
   });
@@ -97,8 +101,27 @@ async function boot(): Promise<void> {
     view.rebuild();
     net.setFacelets(facelets);
     clearSolution();
+    renderHold();
     updateStatus();
     saveFacelets(facelets);
+  }
+
+  /** 按中心块颜色，把"魔方该怎么拿"写出来 */
+  function renderHold(): void {
+    const hold = holdInstruction(state.facelets);
+    const list = $('hold-list');
+    list.textContent = '';
+    for (const item of hold.items) {
+      const li = document.createElement('li');
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = FACE_COLOR[item.face];
+      const text = document.createElement('span');
+      text.textContent = item.text;
+      li.append(dot, text);
+      list.appendChild(li);
+    }
+    $('hold-mini').textContent = hold.short;
   }
 
   function clearSolution(): void {
@@ -152,6 +175,7 @@ async function boot(): Promise<void> {
       view.showArrow(move);
       await view.animateMove(move, duration);
       renderSteps();
+      updatePlayback();
     }
     if (token === jumpToken) {
       // 以防万一：按状态串重新对齐一次模型
@@ -175,6 +199,23 @@ async function boot(): Promise<void> {
     view.showArrow(move);
     await view.animateMove(move, moveDuration());
     renderSteps();
+    updatePlayback();
+  }
+
+  /** 先看一遍：把下一步那一层转过去再转回来，魔方状态不变 */
+  async function previewNext(): Promise<void> {
+    const move = nextMove();
+    if (!move || state.previewing) return;
+    pause();
+    view.settle();
+    state.previewing = true;
+    updatePlayback();
+    try {
+      await view.previewMove(move, Math.max(moveDuration() * 1.6, 1100));
+    } finally {
+      state.previewing = false;
+      updatePlayback();
+    }
   }
 
   async function play(): Promise<void> {
@@ -242,8 +283,11 @@ async function boot(): Promise<void> {
         setStatus('魔方已经是还原状态，不用转动。', 'ok');
         return;
       }
-      // 不自动连播：新手需要一步一步跟着转，点一次「下一步」转一步
-      setStatus(`求解完成：一共 ${moves.length} 步。点「下一步」一次转一步，想连续看再点「播放」。`, 'ok');
+      // 不自动连播：新手需要一步一步跟着转，转好一步再点下一步
+      setStatus(
+        `求解完成：一共 ${moves.length} 步。先按右边说的拿好魔方，再一步一步跟着转。`,
+        'ok',
+      );
     } catch (error) {
       setStatus(`求解失败：${error instanceof Error ? error.message : String(error)}`, 'error');
     } finally {
@@ -277,22 +321,24 @@ async function boot(): Promise<void> {
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'step-row';
-      row.setAttribute('aria-label', `第 ${index + 1} 步：${move}，${describeMove(move)}`);
+      const plain = plainMove(move);
+      row.setAttribute('aria-label', `第 ${index + 1} 步：${plain?.text ?? move}`);
 
       const no = document.createElement('span');
       no.className = 'step-no';
       no.textContent = String(index + 1);
+      const desc = document.createElement('span');
+      desc.className = 'step-plain';
+      desc.textContent = plain?.short ?? move;
       const symbol = document.createElement('span');
       symbol.className = 'step-move';
       symbol.textContent = move;
-      const desc = document.createElement('span');
-      desc.className = 'step-desc';
-      desc.textContent = describeMove(move);
 
-      row.append(no, symbol, desc);
-      if (index < state.applied - 1) row.classList.add('done');
-      if (index === state.applied - 1) {
-        row.classList.add('current');
+      row.append(no, desc, symbol);
+      // 已经转完的是"做过的"，紧接着的那一条是"接下来要做的"
+      if (index < state.applied) row.classList.add('done');
+      if (index === state.applied) {
+        row.classList.add('next');
         row.setAttribute('aria-current', 'step');
       }
       row.addEventListener('click', () => void goToStep(index + 1));
@@ -300,7 +346,7 @@ async function boot(): Promise<void> {
       list.appendChild(item);
     });
 
-    const current = list.querySelector('.current') as HTMLElement | null;
+    const current = list.querySelector('.next') as HTMLElement | null;
     if (current) {
       // 只滚动步骤列表本身，不影响页面
       const listBox = list.getBoundingClientRect();
@@ -313,29 +359,54 @@ async function boot(): Promise<void> {
     const total = state.solution.length;
     const done = state.applied;
 
-    $('step-progress').textContent =
-      total === 0 ? '还没有步骤' : `一共 ${total} 步，已完成 ${done} 步`;
+    const progressEl = $('step-progress');
+    const plainEl = $('step-plain');
+    const noteEl = $('step-note');
+    const formulaEl = $('step-formula');
+    const holdCard = $('hold-card');
+    const holdMini = $('hold-mini');
 
-    const currentEl = $('step-current');
-    const descEl = $('step-desc');
     if (total === 0) {
-      currentEl.textContent = '—';
-      descEl.textContent = '点左边的「求解」生成还原步骤';
-    } else if (done === 0) {
-      currentEl.textContent = '起点';
-      descEl.textContent = `点「下一步」转第 1 步：${describeMove(state.solution[0])}`;
-    } else if (done === total && !state.playing) {
-      currentEl.textContent = '完成';
-      descEl.textContent = '魔方已经还原';
+      progressEl.textContent = '还没有步骤';
+      plainEl.textContent = '先在左边填好魔方，再点「求解」';
+      noteEl.textContent = '';
+      formulaEl.textContent = '';
+      holdCard.hidden = true;
+      holdMini.hidden = true;
+      $('step-bar').style.width = '0%';
     } else {
-      const move = state.solution[done - 1];
-      currentEl.textContent = move;
-      descEl.textContent = describeMove(move);
+      // 还没开始转时把"怎么拿魔方"整块显示出来；转起来之后只留一行提醒
+      const starting = done === 0 && !state.playing;
+      holdCard.hidden = !starting;
+      holdMini.hidden = starting;
+
+      if (state.playing) {
+        const move = state.solution[Math.max(done - 1, 0)];
+        const plain = plainMove(move);
+        progressEl.textContent = `连续播放中：第 ${done} 步 / 共 ${total} 步`;
+        plainEl.textContent = plain?.text ?? move;
+        noteEl.textContent = '这是连续演示。想自己动手就点「暂停」，再一步一步来。';
+        formulaEl.textContent = `公式：${move}`;
+      } else if (done >= total) {
+        progressEl.textContent = `全部完成：共 ${total} 步`;
+        plainEl.textContent = '魔方已经还原';
+        noteEl.textContent = '六个面各自都是同一种颜色，就说明转对了。';
+        formulaEl.textContent = '';
+      } else {
+        // 卡片永远显示"接下来要做什么"，转好一步再点下一步
+        const move = state.solution[done];
+        const plain = plainMove(move);
+        progressEl.textContent = `第 ${done + 1} 步 / 共 ${total} 步`;
+        plainEl.textContent = plain?.text ?? move;
+        noteEl.textContent = plain?.note ?? '';
+        formulaEl.textContent = plain ? `公式：${move}（${plain.clock}）` : `公式：${move}`;
+      }
+      $('step-bar').style.width = `${(done / total) * 100}%`;
     }
 
     const playButton = $<HTMLButtonElement>('btn-play');
     const replay = done >= total && total > 0;
-    const label = state.playing ? '暂停' : replay ? '重播' : '播放';
+    const label = state.playing ? '暂停' : replay ? '重播' : '连续播放';
     const icon = state.playing ? ICON.pause : replay ? ICON.replay : ICON.play;
     playButton.innerHTML = `${icon}<span>${label}</span>`;
     playButton.setAttribute('aria-label', label);
@@ -344,10 +415,13 @@ async function boot(): Promise<void> {
 
     view.showArrow(nextMove());
 
-    $<HTMLButtonElement>('btn-prev').disabled = done === 0;
-    $<HTMLButtonElement>('btn-next').disabled = done >= total;
-    $<HTMLButtonElement>('btn-restart').disabled = total === 0 || done === 0;
-    playButton.disabled = total === 0;
+    const busy = state.playing || state.previewing;
+    $('btn-next-text').textContent = replay ? '已经全部转完' : '我转好了，看下一步';
+    $<HTMLButtonElement>('btn-next').disabled = total === 0 || replay || busy;
+    $<HTMLButtonElement>('btn-preview').disabled = total === 0 || replay || busy;
+    $<HTMLButtonElement>('btn-prev').disabled = done === 0 || state.previewing;
+    $<HTMLButtonElement>('btn-restart').disabled = total === 0 || done === 0 || state.previewing;
+    playButton.disabled = total === 0 || state.previewing;
   }
 
   // ---------- 事件绑定 ----------
@@ -363,6 +437,7 @@ async function boot(): Promise<void> {
     pause();
     void stepForward();
   });
+  $('btn-preview').addEventListener('click', () => void previewNext());
   $('btn-prev').addEventListener('click', () => void goToStep(state.applied - 1));
   $('btn-restart').addEventListener('click', () => void goToStep(0));
   $('view-reset').addEventListener('click', () => view.resetView());

@@ -32,6 +32,8 @@ interface Tween {
   start: number;
   duration: number;
   resolve: () => void;
+  /** 演示：转过去再转回来，不改变魔方状态 */
+  preview: boolean;
 }
 
 /** 用 three.js 把 CubeModel 画出来，并负责转动动画 */
@@ -44,6 +46,8 @@ export class CubeView {
   private items: { cubie: Cubie; group: Group }[] = [];
   private tween: Tween | null = null;
   private arrow: Group | null = null;
+  /** 下一步要转的那一层往外抬一点，一眼能看出该转哪一层 */
+  private lift: { axis: Vector3; amount: number } | null = null;
   private resizeObserver: ResizeObserver;
   // 箭头不吃光照、也不被魔方挡住：它只是指示器，任何角度都要看得见
   private arrowMaterial = new MeshBasicMaterial({
@@ -116,8 +120,14 @@ export class CubeView {
   sync(): void {
     for (const { cubie, group } of this.items) {
       group.position.copy(cubie.pos);
+      this.applyLift(cubie, group.position);
       group.quaternion.copy(cubie.quat);
     }
+  }
+
+  private applyLift(cubie: Cubie, position: Vector3): void {
+    const lift = this.lift;
+    if (lift && cubie.pos.dot(lift.axis) > 0.5) position.addScaledVector(lift.axis, lift.amount);
   }
 
   /** 播放一步转动动画；duration 为 0 时直接到位 */
@@ -135,6 +145,39 @@ export class CubeView {
         start: performance.now(),
         duration,
         resolve,
+        preview: false,
+      };
+    });
+  }
+
+  /**
+   * 演示一步：把这一层转过去再转回来，魔方状态不变。
+   * 新手先看一遍再动手，比只看箭头更容易看明白。
+   */
+  previewMove(move: string, duration: number): Promise<void> {
+    const parsed = parseMove(move);
+    if (!parsed || duration <= 0) return Promise.resolve();
+    const n = FACE_NORMAL[parsed.face];
+    const axis = new Vector3(n[0], n[1], n[2]);
+    let angle = (-Math.PI / 2) * parsed.turns;
+    if (angle < -Math.PI) angle += Math.PI * 2;
+    const parts = this.items
+      .filter(({ cubie }) => cubie.pos.dot(axis) > 0.5)
+      .map(({ cubie, group }) => ({
+        cubie,
+        fromPos: group.position.clone(),
+        fromQuat: group.quaternion.clone(),
+      }));
+    if (parts.length === 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.tween = {
+        parts,
+        axis,
+        angle,
+        start: performance.now(),
+        duration,
+        resolve,
+        preview: true,
       };
     });
   }
@@ -161,12 +204,18 @@ export class CubeView {
       }
       this.arrow = null;
     }
-    if (!move) return;
+    if (!move) {
+      this.lift = null;
+      this.sync();
+      return;
+    }
 
     const parsed = parseMove(move);
     if (!parsed) return;
     const n = FACE_NORMAL[parsed.face];
     const axis = new Vector3(n[0], n[1], n[2]);
+    const liftAmount = 0.34;
+    this.lift = { axis: axis.clone(), amount: liftAmount };
     // 与 CubeModel.applyMove 一致：动画走最短路径
     let angle = (-Math.PI / 2) * parsed.turns;
     if (angle < -Math.PI) angle += Math.PI * 2;
@@ -192,9 +241,10 @@ export class CubeView {
       new Vector3(0, 0, 1),
       angle >= 0 ? axis : axis.clone().negate(),
     );
-    group.position.copy(axis).multiplyScalar(1);
+    group.position.copy(axis).multiplyScalar(1 + liftAmount);
     this.scene.add(group);
     this.arrow = group;
+    this.sync();
   }
 
   /** 恢复默认视角 */
@@ -241,12 +291,18 @@ export class CubeView {
     const tween = this.tween;
     if (tween) {
       const t = Math.min(1, (performance.now() - tween.start) / tween.duration);
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      // 演示是来回一趟（0 -> 1 -> 0），正常转动是单调到位
+      const eased = tween.preview
+        ? Math.sin(Math.PI * t)
+        : t < 0.5
+          ? 4 * t * t * t
+          : 1 - Math.pow(-2 * t + 2, 3) / 2;
       const step = new Quaternion().setFromAxisAngle(tween.axis, tween.angle * eased);
       for (const part of tween.parts) {
         const item = this.items.find((i) => i.cubie === part.cubie);
         if (!item) continue;
         item.group.position.copy(part.fromPos).applyQuaternion(step);
+        this.applyLift(part.cubie, item.group.position);
         item.group.quaternion.copy(step).multiply(part.fromQuat);
       }
       if (t >= 1) {

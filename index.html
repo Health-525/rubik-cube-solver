@@ -69,35 +69,24 @@
 
         <section class="panel steps-panel">
           <h2><span class="num">2</span>跟着步骤还原</h2>
+
+          <div id="hold-card" class="hold" hidden>
+            <p class="hold-title">先这样拿好魔方</p>
+            <ul id="hold-list" class="hold-list"></ul>
+            <p class="hint">拿好之后再往下看。左边 3D 魔方就是按这个姿势摆的。</p>
+          </div>
+
           <div class="current">
             <div id="step-progress" class="progress">还没有步骤</div>
-            <div id="step-current" class="current-move">—</div>
-            <div id="step-desc" class="current-desc">点左边的「求解」生成还原步骤</div>
+            <div class="bar" aria-hidden="true"><div id="step-bar" class="bar-fill"></div></div>
+            <p id="step-plain" class="plain">先在左边填好魔方，再点「求解」</p>
+            <p id="step-note" class="plain-note"></p>
+            <p id="step-formula" class="formula"></p>
           </div>
+
           <div class="playback">
-            <button id="btn-restart" type="button" class="ghost" title="回到初始状态">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 3.5v9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                <path d="M12 3.5 6.5 8l5.5 4.5z" fill="currentColor" />
-              </svg>
-              <span>重置</span>
-            </button>
-            <button id="btn-prev" type="button" class="ghost">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M10 3.5 5.5 8l4.5 4.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              <span>上一步</span>
-            </button>
-            <button id="btn-play" type="button" class="ghost"></button>
-            <button id="btn-next" type="button" class="ghost">
-              <span>下一步</span>
+            <button id="btn-next" type="button" class="primary next">
+              <span id="btn-next-text">我转好了，看下一步</span>
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path
                   d="M6 3.5 10.5 8 6 12.5"
@@ -109,6 +98,10 @@
                 />
               </svg>
             </button>
+            <button id="btn-preview" type="button" class="ghost">先看一遍动画</button>
+            <button id="btn-prev" type="button" class="ghost">退一步</button>
+            <button id="btn-restart" type="button" class="ghost">从头来</button>
+            <button id="btn-play" type="button" class="ghost"></button>
             <label class="speed">
               速度
               <select id="speed">
@@ -119,8 +112,31 @@
               </select>
             </label>
           </div>
+
+          <p id="hold-mini" class="hold-mini" hidden></p>
+
           <ol id="step-list" class="step-list"></ol>
-          <p id="steps-empty" class="empty">求解后，这里会列出总步数和每一步怎么转；点任意一步可以直接跳过去。</p>
+          <p id="steps-empty" class="empty">求解后，这里会列出每一步怎么转；点任意一步可以直接跳过去。</p>
+
+          <details class="glossary">
+            <summary>看不懂？点这里看解释</summary>
+            <dl>
+              <dt>什么是"层"</dt>
+              <dd>魔方可以看成三层叠在一起。最上面那一层，就是最顶上那九个小方块；最右边那一层就是最右边那九块，以此类推。</dd>
+              <dt>"推一格"是多少</dt>
+              <dd>就是转四分之一圈（90°）。推四次正好转回原样。</dd>
+              <dt>"转半圈"呢</dt>
+              <dd>转两格（180°）。往左往右转都行，结果一样。</dd>
+              <dt>拿法为什么重要</dt>
+              <dd>整个过程魔方都要按同一个姿势拿着：正面朝你、顶面朝上。只有要转的那一层在动，魔方整体不要转。</dd>
+              <dt>3D 魔方上抬出来的那一层</dt>
+              <dd>那一层就是这一步要转的。蓝色箭头是它的转向；拿不准就点「先看一遍动画」。</dd>
+              <dt>字母（U、R、F、D、L、B）</dt>
+              <dd>是魔方教程的通用写法，看不懂可以完全不管它，照着上面的大白话转就行。</dd>
+              <dt>转错了怎么办</dt>
+              <dd>点「退一步」回到上一步，重新转。如果手上的魔方怎么都对不上，多半是第 1 步填色时有个格子填错了。</dd>
+            </dl>
+          </details>
         </section>
 
         <section class="panel coach-panel" aria-labelledby="coach-title">

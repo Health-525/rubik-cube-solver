@@ -181,18 +181,31 @@ try {
     const steps = await evaluate(`document.querySelectorAll('#step-list .step-row').length`);
     console.log(`✅ 求解完成（${steps} 步）`);
 
-    // 逐步模式：求解后必须停在起点，不能自己连播
-    const atStart = await evaluate(`document.getElementById('step-current').textContent`);
-    if (atStart !== '起点') throw new Error(`求解后应停在起点，实际是：${atStart}`);
-    console.log('✅ 求解后停在起点（逐步模式）');
+    // 逐步模式：求解后必须停在第 1 步，不能自己连播；同时要告诉新手怎么拿魔方
+    const startInfo = await evaluate(`({
+      progress: document.getElementById('step-progress').textContent,
+      plain: document.getElementById('step-plain').textContent,
+      hold: !document.getElementById('hold-card').hidden,
+    })`);
+    if (!startInfo.progress.includes('第 1 步') || startInfo.plain.trim() === '' || !startInfo.hold) {
+      throw new Error('求解后应停在第 1 步并显示拿法：' + JSON.stringify(startInfo));
+    }
+    console.log(`✅ 求解后停在第 1 步，并提示怎么拿魔方（${startInfo.plain}）`);
+
+    // 「先看一遍动画」只是演示，演示完魔方状态不能变
+    await clickById('btn-preview');
+    await sleep(1800);
+    const afterPreview = await evaluate(`document.getElementById('step-progress').textContent`);
+    if (afterPreview !== startInfo.progress) throw new Error(`演示后进度变了：${afterPreview}`);
+    console.log('✅ 点「先看一遍动画」后魔方状态没变');
 
     await clickById('btn-next');
     await waitFor(
-      `document.getElementById('step-progress').textContent.includes('已完成 1 步')`,
+      `document.getElementById('step-progress').textContent.includes('第 2 步')`,
       15000,
-      '点「下一步」',
+      '点「我转好了」',
     );
-    console.log('✅ 点「下一步」转了一步');
+    console.log('✅ 点「我转好了，看下一步」转了一步');
 
     // 填色区折叠：收起来再展开
     await clickById('toggle-net');
@@ -217,16 +230,15 @@ try {
     // 点步骤清单里的第 5 步：应该一格一格转过去，而不是瞬间跳
     await clickBySelector('#step-list li:nth-child(5) .step-row');
     const midway = await evaluate(`document.getElementById('step-progress').textContent`);
-    if (midway.includes('已完成 5 步')) {
-      throw new Error('点第 5 步后直接跳到了第 5 步，没有动画：' + midway);
+    if (midway.includes('第 6 步')) {
+      throw new Error('点第 5 步后直接跳过去了，没有动画：' + midway);
     }
     await waitFor(
-      `document.getElementById('step-progress').textContent.includes('已完成 5 步')`,
+      `document.getElementById('step-progress').textContent.includes('第 6 步')`,
       20000,
       '转到第 5 步',
     );
-    const move5 = await evaluate(`document.getElementById('step-current').textContent`);
-    console.log(`✅ 点第 5 步：逐格转过去（点击后立刻是「${midway}」），停在 ${move5}`);
+    console.log(`✅ 点第 5 步：逐格转过去（点击后立刻是「${midway}」）`);
 
     const arrowShot = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync('file-test-arrow.png', Buffer.from(arrowShot.data, 'base64'));
@@ -234,14 +246,18 @@ try {
 
     await clickBySelector('#step-list li:nth-child(2) .step-row');
     await waitFor(
-      `document.getElementById('step-progress').textContent.includes('已完成 2 步')`,
+      `document.getElementById('step-progress').textContent.includes('第 3 步')`,
       20000,
       '转回第 2 步',
     );
     console.log('✅ 点第 2 步：按相反方向转回来');
 
     await clickById('btn-play');
-    await waitFor(`document.getElementById('step-current').textContent === '完成'`, 90000, '播放到还原');
+    await waitFor(
+      `document.getElementById('step-progress').textContent.includes('全部完成')`,
+      90000,
+      '播放到还原',
+    );
     console.log('✅ 播放到还原完成');
 
     const shot = await send('Page.captureScreenshot', { format: 'png' });
